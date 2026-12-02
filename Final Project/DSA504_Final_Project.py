@@ -7,8 +7,9 @@
 # 1. CLEARLY STATED QUESTION:
 # ==========================================
 
-# "Which NYC borough experiences the highest total volume of motor vehicle crashes, 
-# and how do injuries and primary contributing factors distribute across boroughs?"
+# "Across the five NYC boroughs in the analyzed crash dataset subset, which borough
+# records the highest total volume of motor vehicle crashes, and how do total crashes
+# and total persons injured compare across boroughs?"
 
 import glob
 import os
