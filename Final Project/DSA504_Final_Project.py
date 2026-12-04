@@ -149,6 +149,14 @@ chart1_path = os.path.join(script_dir, "borough_crashes.png")
 plt.savefig(chart1_path)
 plt.show()
 
+print(
+    """
+Chart 1 Interpretation:
+- Brooklyn records the highest total volume of motor vehicle crashes among all NYC boroughs in the dataset sample, closely followed by Queens.
+- Staten Island exhibits the lowest total crash volume by a wide margin, a pattern consistent with lower traffic and population exposure compared to the other four boroughs.
+"""
+)
+
 # ------------------------------------------
 # Chart 2: Total Injuries by Borough
 # ------------------------------------------
@@ -176,6 +184,14 @@ chart2_path = os.path.join(script_dir, "borough_injuries.png")
 plt.savefig(chart2_path)
 plt.show()
 
+print(
+    """
+Chart 2 Interpretation:
+- Brooklyn and Queens record the highest total numbers of injuries, directly mirroring their ranking in total crash volume.
+- This demonstrates a direct relationship between overall collision frequency and injury counts across the boroughs.
+"""
+)
+
 # ------------------------------------------
 # Chart 3: Heatmap (Borough vs. Injury Breakdown)
 # ------------------------------------------
@@ -191,14 +207,23 @@ heatmap_cols = [
 
 if heatmap_cols:
     heatmap_data = crashes_df.groupby("BOROUGH")[heatmap_cols].sum()
-    plt.figure(num="Figure 3", figsize=(10, 6))
+    plt.figure(num="Figure 3", figsize=(11, 7))
     sns.heatmap(heatmap_data, annot=True, fmt=".0f", cmap="YlOrRd")
     plt.title("Heatmap: Injury & Fatality Counts by Borough", fontsize=14, fontweight="bold")
     plt.xlabel("Severity / Road User Category", fontsize=12)
     plt.ylabel("Borough", fontsize=12)
+    plt.yticks(rotation=0)
     plt.tight_layout()
     plt.savefig(os.path.join(script_dir, "heatmap_borough_injuries.png"))
     plt.show()
+
+    print(
+        """
+Chart 3 Interpretation:
+- Motorist injuries account for the largest counts across every borough, led by Brooklyn and Queens.
+- Brooklyn and Queens also lead pedestrian injuries, while Brooklyn and Manhattan record the highest cyclist injury counts in this subset.
+"""
+    )
 
 # ------------------------------------------
 # Chart 4: Horizontal Stacked Bar Chart (Injured by Road User Type)
@@ -229,6 +254,14 @@ if stacked_cols:
     plt.savefig(os.path.join(script_dir, "stacked_bar_injury_types.png"))
     plt.show()
 
+    print(
+        """
+Chart 4 Interpretation:
+- Ordering boroughs from lowest to highest total injured persons highlights Brooklyn at the top and Staten Island at the bottom.
+- Across all five boroughs, motorist injuries make up the majority of injured road users.
+"""
+    )
+
 # ------------------------------------------
 # Chart 5: Line Chart (Crashes Over Time by Borough)
 # ------------------------------------------
@@ -251,6 +284,17 @@ if "CRASH DATE" in crashes_df.columns:
         plt.tight_layout()
         plt.savefig(os.path.join(script_dir, "line_crashes_over_time.png"))
         plt.show()
+
+        print(
+            """
+Chart 5 Interpretation:
+- Monthly crash counts remain highest in Brooklyn and Queens across the observed months, with Staten Island consistently lowest.
+- Counts rise from April to May, stay relatively steady through October, and drop in the final partial month in the subset.
+"""
+        )
+
+# Close database connection
+conn.close()
 
 # ==========================================
 # 6. AI-USE DISCLOSURE & REFLECTION
