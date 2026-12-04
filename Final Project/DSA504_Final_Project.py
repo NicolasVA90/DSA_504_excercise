@@ -14,6 +14,7 @@
 import glob
 import os
 import sqlite3
+import geopandas as gpd
 import matplotlib.pyplot as plt
 import pandas as pd
 import seaborn as sns
@@ -80,6 +81,11 @@ for col in injury_cols:
     if col in df.columns:
         df[col] = df[col].fillna(0)
 
+# Parse crash date safely for time-series visualization
+if "CRASH DATE" in df.columns:
+    df["CRASH_DT"] = pd.to_datetime(df["CRASH DATE"], errors="coerce")
+    df["YEAR_MONTH"] = df["CRASH_DT"].dt.to_period("M").astype(str)
+
 print(f"Cleaned dataset shape: {df.shape}")
 
 # ==========================================
@@ -96,6 +102,9 @@ conn = sqlite3.connect(db_path)
 df.to_sql("crashes", conn, if_exists="replace", index=False)
 
 print("Data successfully loaded into SQLite table 'crashes'!")
+
+# Reload cleaned table from SQLite for consistency with SQL workflow
+crashes_df = pd.read_sql("SELECT * FROM crashes", conn)
 
 # ==========================================
 # 5. SQL ANALYSIS & VISUALIZATION
@@ -183,6 +192,117 @@ Chart 2 Interpretation:
 - This demonstrates a direct relationship between overall collision frequency and injury counts across the boroughs.
 """
 )
+
+# ------------------------------------------
+# Chart 3: Choropleth Map (Crashes by NYC Borough)
+# ------------------------------------------
+borough_counts = (
+    crashes_df.groupby("BOROUGH", as_index=False)
+    .size()
+    .rename(columns={"size": "Total_Crashes"})
+)
+
+geojson_files = glob.glob(os.path.join(script_dir, "*borough*.geojson")) + glob.glob(
+    os.path.join(script_dir, "*borough*.shp")
+)
+
+if geojson_files:
+    nyc_geo = gpd.read_file(geojson_files[0])
+    boro_col = "boro_name" if "boro_name" in nyc_geo.columns else nyc_geo.columns[0]
+    nyc_geo["BOROUGH"] = nyc_geo[boro_col].astype(str).str.title()
+    nyc_merged = nyc_geo.merge(borough_counts, on="BOROUGH", how="left")
+    nyc_merged["Total_Crashes"] = nyc_merged["Total_Crashes"].fillna(0)
+
+    fig, ax = plt.subplots(figsize=(10, 8))
+    nyc_merged.plot(
+        column="Total_Crashes",
+        cmap="Blues",
+        linewidth=0.8,
+        edgecolor="black",
+        legend=True,
+        ax=ax,
+    )
+    ax.set_title("Choropleth Map: Motor Vehicle Crashes by NYC Borough", fontsize=14, fontweight="bold")
+    ax.axis("off")
+    plt.tight_layout()
+    plt.savefig(os.path.join(script_dir, "choropleth_crashes.png"))
+    plt.close()
+else:
+    print("Skipped Choropleth Map: place a NYC boroughs .geojson or .shp file in script_dir.")
+
+# ------------------------------------------
+# Chart 4: Heatmap (Borough vs. Injury Breakdown)
+# ------------------------------------------
+heatmap_cols = [
+    c for c in [
+        "NUMBER OF PEDESTRIANS INJURED",
+        "NUMBER OF CYCLISTS INJURED",
+        "NUMBER OF MOTORISTS INJURED",
+        "NUMBER OF PERSONS KILLED",
+    ]
+    if c in crashes_df.columns
+]
+
+if heatmap_cols:
+    heatmap_data = crashes_df.groupby("BOROUGH")[heatmap_cols].sum()
+    plt.figure(figsize=(10, 6))
+    sns.heatmap(heatmap_data, annot=True, fmt=".0f", cmap="YlOrRd")
+    plt.title("Heatmap: Injury & Fatality Counts by Borough", fontsize=14, fontweight="bold")
+    plt.xlabel("Severity / Road User Category", fontsize=12)
+    plt.ylabel("Borough", fontsize=12)
+    plt.tight_layout()
+    plt.savefig(os.path.join(script_dir, "heatmap_borough_injuries.png"))
+    plt.close()
+
+# ------------------------------------------
+# Chart 5: Horizontal Stacked Bar Chart (Injured by Road User Type)
+# ------------------------------------------
+stacked_cols = [
+    c for c in [
+        "NUMBER OF PEDESTRIANS INJURED",
+        "NUMBER OF CYCLISTS INJURED",
+        "NUMBER OF MOTORISTS INJURED",
+    ]
+    if c in crashes_df.columns
+]
+
+if stacked_cols:
+    stacked_data = (
+        crashes_df.groupby("BOROUGH")[stacked_cols]
+        .sum()
+        .assign(Total=lambda d: d.sum(axis=1))
+        .sort_values("Total", ascending=True)
+        .drop(columns="Total")
+    )
+    ax = stacked_data.plot(kind="barh", stacked=True, figsize=(10, 6), colormap="Set2")
+    ax.set_title("Injured Persons by Road User Type Across Boroughs", fontsize=14, fontweight="bold")
+    ax.set_xlabel("Total Persons Injured", fontsize=12)
+    ax.set_ylabel("Borough", fontsize=12)
+    plt.tight_layout()
+    plt.savefig(os.path.join(script_dir, "stacked_bar_injury_types.png"))
+    plt.close()
+
+# ------------------------------------------
+# Chart 6: Line Chart (Crashes Over Time by Borough)
+# ------------------------------------------
+if "CRASH DATE" in crashes_df.columns:
+    crashes_df["YEAR_MONTH"] = pd.to_datetime(crashes_df["CRASH DATE"], errors="coerce").dt.to_period("M").astype(str)
+    trend_data = (
+        crashes_df.dropna(subset=["YEAR_MONTH"])
+        .groupby(["YEAR_MONTH", "BOROUGH"])
+        .size()
+        .unstack(fill_value=0)
+        .sort_index()
+    )
+    if not trend_data.empty:
+        ax = trend_data.plot(kind="line", marker="o", figsize=(12, 6))
+        ax.set_title("Monthly Motor Vehicle Crash Trend by Borough", fontsize=14, fontweight="bold")
+        ax.set_xlabel("Year-Month", fontsize=12)
+        ax.set_ylabel("Total Crashes", fontsize=12)
+        plt.xticks(rotation=45)
+        plt.tight_layout()
+        plt.savefig(os.path.join(script_dir, "line_crashes_over_time.png"))
+        plt.close()
 
 # Close database connection
 conn.close()
