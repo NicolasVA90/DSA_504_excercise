@@ -30,8 +30,6 @@ plt.rcParams["figure.figsize"] = (10, 6)
 # Description of Key Columns Used:
 #   - BOROUGH: The New York City borough where the collision occurred (Manhattan, Brooklyn, Queens, Bronx, Staten Island).
 #   - NUMBER OF PERSONS INJURED: The count of individuals who sustained injuries in the collision.
-#   - NUMBER OF PERSONS KILLED: The count of fatalities resulting from the collision.
-#   - CONTRIBUTING FACTOR VEHICLE 1: The primary human, vehicular, or environmental factor contributing to the crash.
 
 # Obtain the exact directory where this script is saved to ensure reliable file loading
 script_dir = os.path.dirname(os.path.abspath(__file__))
@@ -59,13 +57,18 @@ df.head(3)
 
 print("Cleaning dataset...")
 
-# Drop rows where BOROUGH is missing (since your research question focuses on boroughs)
+# Remove exact duplicate rows so repeated records do not inflate crash or injury counts
+rows_before_dedup = len(df)
+df = df.drop_duplicates()
+print(f"Removed {rows_before_dedup - len(df)} duplicate rows.")
+
+# Drop rows where BOROUGH is missing because borough-level comparison requires a valid borough
 df = df.dropna(subset=["BOROUGH"])
 
-# Standardize borough names to title case
+# Standardize borough names to title case so formatting differences do not split groups
 df["BOROUGH"] = df["BOROUGH"].str.title()
 
-# Fill missing injury counts with 0
+# Fill missing injury counts with 0 so numeric aggregations do not ignore missing entries unexpectedly
 injury_cols = [
     "NUMBER OF PERSONS INJURED",
     "NUMBER OF PERSONS KILLED",
@@ -142,7 +145,7 @@ print(
     """
 Chart 1 Interpretation:
 - Brooklyn records the highest total volume of motor vehicle crashes among all NYC boroughs in the dataset sample, closely followed by Queens.
-- Staten Island exhibits the lowest total crash volume by a wide margin, reflecting lower traffic density and population exposure compared to the other four boroughs.
+- Staten Island exhibits the lowest total crash volume by a wide margin, a pattern consistent with lower traffic and population exposure compared to the other four boroughs.
 """
 )
 
@@ -177,7 +180,7 @@ print(
     """
 Chart 2 Interpretation:
 - Brooklyn and Queens record the highest total numbers of injuries, directly mirroring their ranking in total crash volume.
-- This demonstrates a proportional relationship between overall collision frequency and injury volume across the boroughs.
+- This demonstrates a direct relationship between overall collision frequency and injury counts across the boroughs.
 """
 )
 
@@ -196,5 +199,11 @@ AI-Use Disclosure:
 - Rigorous Verification: All generated logic, query outputs, and visual plots were 
   manually reviewed, tested, executed, and interpreted by the author to ensure 
   technical precision and domain validity.
+
+Written Reflection:
+- Key Analytical Choice & Limitation: Using nrows=50000 and dropping rows with missing
+  BOROUGH values keeps execution fast and focuses strictly on borough comparisons,
+  but it means the totals reflect a subset of the full NYC crash dataset rather than
+  all historical records or crashes lacking borough labels.
 """
 )
