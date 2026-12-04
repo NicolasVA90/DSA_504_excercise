@@ -14,7 +14,6 @@
 import glob
 import os
 import sqlite3
-import geopandas as gpd
 import matplotlib.pyplot as plt
 import pandas as pd
 import seaborn as sns
@@ -74,8 +73,8 @@ injury_cols = [
     "NUMBER OF PERSONS INJURED",
     "NUMBER OF PERSONS KILLED",
     "NUMBER OF PEDESTRIANS INJURED",
-    "NUMBER OF CYCLISTS INJURED",
-    "NUMBER OF MOTORISTS INJURED",
+    "NUMBER OF CYCLIST INJURED",
+    "NUMBER OF MOTORIST INJURED",
 ]
 for col in injury_cols:
     if col in df.columns:
@@ -127,7 +126,7 @@ print(borough_summary)
 # Chart 1: Total Crashes by Borough
 # ------------------------------------------
 print("Generating Chart 1: Total Crashes by Borough...")
-plt.figure(figsize=(10, 6))
+plt.figure(num="Figure 1", figsize=(10, 6))
 sns.barplot(
     data=borough_summary,
     x="BOROUGH",
@@ -150,19 +149,11 @@ chart1_path = os.path.join(script_dir, "borough_crashes.png")
 plt.savefig(chart1_path)
 plt.show()
 
-print(
-    """
-Chart 1 Interpretation:
-- Brooklyn records the highest total volume of motor vehicle crashes among all NYC boroughs in the dataset sample, closely followed by Queens.
-- Staten Island exhibits the lowest total crash volume by a wide margin, a pattern consistent with lower traffic and population exposure compared to the other four boroughs.
-"""
-)
-
 # ------------------------------------------
 # Chart 2: Total Injuries by Borough
 # ------------------------------------------
 print("Generating Chart 2: Total Injuries by Borough...")
-plt.figure(figsize=(10, 6))
+plt.figure(num="Figure 2", figsize=(10, 6))
 sns.barplot(
     data=borough_summary,
     x="BOROUGH",
@@ -185,59 +176,14 @@ chart2_path = os.path.join(script_dir, "borough_injuries.png")
 plt.savefig(chart2_path)
 plt.show()
 
-print(
-    """
-Chart 2 Interpretation:
-- Brooklyn and Queens record the highest total numbers of injuries, directly mirroring their ranking in total crash volume.
-- This demonstrates a direct relationship between overall collision frequency and injury counts across the boroughs.
-"""
-)
-
 # ------------------------------------------
-# Chart 3: Choropleth Map (Crashes by NYC Borough)
-# ------------------------------------------
-borough_counts = (
-    crashes_df.groupby("BOROUGH", as_index=False)
-    .size()
-    .rename(columns={"size": "Total_Crashes"})
-)
-
-geojson_files = glob.glob(os.path.join(script_dir, "*borough*.geojson")) + glob.glob(
-    os.path.join(script_dir, "*borough*.shp")
-)
-
-if geojson_files:
-    nyc_geo = gpd.read_file(geojson_files[0])
-    boro_col = "boro_name" if "boro_name" in nyc_geo.columns else nyc_geo.columns[0]
-    nyc_geo["BOROUGH"] = nyc_geo[boro_col].astype(str).str.title()
-    nyc_merged = nyc_geo.merge(borough_counts, on="BOROUGH", how="left")
-    nyc_merged["Total_Crashes"] = nyc_merged["Total_Crashes"].fillna(0)
-
-    fig, ax = plt.subplots(figsize=(10, 8))
-    nyc_merged.plot(
-        column="Total_Crashes",
-        cmap="Blues",
-        linewidth=0.8,
-        edgecolor="black",
-        legend=True,
-        ax=ax,
-    )
-    ax.set_title("Choropleth Map: Motor Vehicle Crashes by NYC Borough", fontsize=14, fontweight="bold")
-    ax.axis("off")
-    plt.tight_layout()
-    plt.savefig(os.path.join(script_dir, "choropleth_crashes.png"))
-    plt.close()
-else:
-    print("Skipped Choropleth Map: place a NYC boroughs .geojson or .shp file in script_dir.")
-
-# ------------------------------------------
-# Chart 4: Heatmap (Borough vs. Injury Breakdown)
+# Chart 3: Heatmap (Borough vs. Injury Breakdown)
 # ------------------------------------------
 heatmap_cols = [
     c for c in [
         "NUMBER OF PEDESTRIANS INJURED",
-        "NUMBER OF CYCLISTS INJURED",
-        "NUMBER OF MOTORISTS INJURED",
+        "NUMBER OF CYCLIST INJURED",
+        "NUMBER OF MOTORIST INJURED",
         "NUMBER OF PERSONS KILLED",
     ]
     if c in crashes_df.columns
@@ -245,23 +191,23 @@ heatmap_cols = [
 
 if heatmap_cols:
     heatmap_data = crashes_df.groupby("BOROUGH")[heatmap_cols].sum()
-    plt.figure(figsize=(10, 6))
+    plt.figure(num="Figure 3", figsize=(10, 6))
     sns.heatmap(heatmap_data, annot=True, fmt=".0f", cmap="YlOrRd")
     plt.title("Heatmap: Injury & Fatality Counts by Borough", fontsize=14, fontweight="bold")
     plt.xlabel("Severity / Road User Category", fontsize=12)
     plt.ylabel("Borough", fontsize=12)
     plt.tight_layout()
     plt.savefig(os.path.join(script_dir, "heatmap_borough_injuries.png"))
-    plt.close()
+    plt.show()
 
 # ------------------------------------------
-# Chart 5: Horizontal Stacked Bar Chart (Injured by Road User Type)
+# Chart 4: Horizontal Stacked Bar Chart (Injured by Road User Type)
 # ------------------------------------------
 stacked_cols = [
     c for c in [
         "NUMBER OF PEDESTRIANS INJURED",
-        "NUMBER OF CYCLISTS INJURED",
-        "NUMBER OF MOTORISTS INJURED",
+        "NUMBER OF CYCLIST INJURED",
+        "NUMBER OF MOTORIST INJURED",
     ]
     if c in crashes_df.columns
 ]
@@ -274,16 +220,17 @@ if stacked_cols:
         .sort_values("Total", ascending=True)
         .drop(columns="Total")
     )
-    ax = stacked_data.plot(kind="barh", stacked=True, figsize=(10, 6), colormap="Set2")
+    fig, ax = plt.subplots(num="Figure 4", figsize=(10, 6))
+    stacked_data.plot(kind="barh", stacked=True, ax=ax, colormap="Set2")
     ax.set_title("Injured Persons by Road User Type Across Boroughs", fontsize=14, fontweight="bold")
     ax.set_xlabel("Total Persons Injured", fontsize=12)
     ax.set_ylabel("Borough", fontsize=12)
     plt.tight_layout()
     plt.savefig(os.path.join(script_dir, "stacked_bar_injury_types.png"))
-    plt.close()
+    plt.show()
 
 # ------------------------------------------
-# Chart 6: Line Chart (Crashes Over Time by Borough)
+# Chart 5: Line Chart (Crashes Over Time by Borough)
 # ------------------------------------------
 if "CRASH DATE" in crashes_df.columns:
     crashes_df["YEAR_MONTH"] = pd.to_datetime(crashes_df["CRASH DATE"], errors="coerce").dt.to_period("M").astype(str)
@@ -295,17 +242,15 @@ if "CRASH DATE" in crashes_df.columns:
         .sort_index()
     )
     if not trend_data.empty:
-        ax = trend_data.plot(kind="line", marker="o", figsize=(12, 6))
+        fig, ax = plt.subplots(num="Figure 5", figsize=(12, 6))
+        trend_data.plot(kind="line", marker="o", ax=ax)
         ax.set_title("Monthly Motor Vehicle Crash Trend by Borough", fontsize=14, fontweight="bold")
         ax.set_xlabel("Year-Month", fontsize=12)
         ax.set_ylabel("Total Crashes", fontsize=12)
         plt.xticks(rotation=45)
         plt.tight_layout()
         plt.savefig(os.path.join(script_dir, "line_crashes_over_time.png"))
-        plt.close()
-
-# Close database connection
-conn.close()
+        plt.show()
 
 # ==========================================
 # 6. AI-USE DISCLOSURE & REFLECTION
